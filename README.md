@@ -7,7 +7,6 @@ It runs **without a backend** using built-in synthetic data (no real student det
 FastAPI backend with one setting.
 
 ## Run it
-
 ```bash
 npm install
 cp .env.example .env      # VITE_USE_MOCK=true by default

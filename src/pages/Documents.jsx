@@ -13,8 +13,8 @@ export default function Documents() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const r = await api.checkUpload(file);
-      setCheck({ ok: true, msg: `${file.name} (${fmtSize(file.size)}) passed the checks. Signed upload link valid for ${r.expires_in / 60} minutes.` });
+      await api.checkUpload(file);
+      setCheck({ ok: true, msg: `${file.name} (${fmtSize(file.size)}) passed the metadata checks. No file was uploaded.` });
     } catch (err) {
       setCheck({ ok: false, msg: `${file.name}: ${err.message}` });
     }
@@ -23,9 +23,9 @@ export default function Documents() {
 
   return (
     <>
-      <PageHeader title="Documents" subtitle="Files go straight from the browser to S3-compatible storage (MinIO) through short-lived signed links." />
+      <PageHeader title="Documents" subtitle="Browse demo document metadata and try the file type/size checks. This prototype does not upload file contents." />
       <Card title="Test the upload rules">
-        <p className="muted" style={{ marginTop: 0 }}>Allowed: PDF, JPG, PNG up to 5 MB. The server checks type and size before it gives out a signed link.</p>
+        <p className="muted" style={{ marginTop: 0 }}>Allowed: PDF, JPG, PNG up to 5 MB. Demo checks inspect file metadata only; production must validate and securely store file contents.</p>
         <input type="file" onChange={tryFile} aria-label="Choose a file to test" />
         {check && <div className="result-box" style={{ background: check.ok ? "var(--green)" : "var(--red)", color: check.ok ? "var(--green-ink)" : "var(--red-ink)" }}>{check.msg}</div>}
       </Card>

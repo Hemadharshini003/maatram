@@ -22,7 +22,14 @@ const FIRST = ["Aarav", "Divya", "Karthik", "Meena", "Priya", "Rahul", "Sneha", 
   "Sanjay", "Swetha", "Tamil", "Uma", "Varun", "Yamini", "Bala", "Charan", "Dharani", "Esakki"];
 const LAST = ["Kumar", "Raj", "Devi", "Murugan", "Selvam", "Krishnan", "Lakshmi", "Pandian", "Subramani", "Rani",
   "Natarajan", "Ganesh", "Prakash", "Sundar", "Velu"];
-const DISTRICTS = ["Chennai", "Madurai", "Trichy", "Coimbatore", "Salem", "Tirunelveli", "Thanjavur", "Vellore", "Erode", "Dindigul"];
+export const DISTRICTS = [
+  "Ariyalur", "Chengalpattu", "Chennai", "Coimbatore", "Cuddalore", "Dharmapuri", "Dindigul", "Erode",
+  "Kallakurichi", "Kancheepuram", "Kanniyakumari", "Karur", "Krishnagiri", "Madurai", "Mayiladuthurai",
+  "Nagapattinam", "Namakkal", "Nilgiris", "Perambalur", "Pudukkottai", "Ramanathapuram", "Ranipet",
+  "Salem", "Sivagangai", "Tenkasi", "Thanjavur", "Theni", "Thoothukudi", "Tiruchirappalli",
+  "Tirunelveli", "Tirupathur", "Tiruppur", "Tiruvallur", "Tiruvannamalai", "Tiruvarur", "Vellore",
+  "Viluppuram", "Virudhunagar",
+];
 const DEPTS = ["CSE", "ECE", "EEE", "Mechanical", "Civil", "B.Com", "B.Sc Physics", "BBA"];
 const EVENT_NAMES = ["Orientation Day", "Resume Workshop", "Alumni Meet", "Coding Bootcamp", "Mock Interview Drive",
   "Career Guidance Talk", "Soft Skills Session", "Leadership Camp", "Mentor Connect", "Annual Day"];
@@ -51,6 +58,7 @@ export function buildMockDb() {
   seed = 20261112;
   const db = {
     persons: [], users: [], admission_cycles: [], applications: [], documents: [], students: [],
+    volunteer_opportunities: [], volunteer_participations: [], volunteer_activities: [],
     college_events: [], event_attendance: [], alumni_registrations: [], alumni: [], career_history: [],
     companies: [], domain_events: [], event_checkpoints: [], processed_events: [],
   };
@@ -108,7 +116,8 @@ export function buildMockDb() {
     const dept = pick(DEPTS);
     db.students.push({
       id: sid, person_id: p.id, application_id: null, student_number: `MT${admitYear}${pad(sid)}`,
-      admission_date: dateOnly(when), department: dept, enrollment_status: "GRADUATED", created_at: iso(when),
+      maa_id: `MAA${String(sid).padStart(6, "0")}`, admission_date: dateOnly(when), department: dept,
+      enrollment_status: "GRADUATED", graduation_year: admitYear + 4, volunteering_details: "", created_at: iso(when),
     });
     emit("student", sid, "STUDENT_ENROLLED", { person_id: p.id, department: dept }, when);
     const gradYear = admitYear + 4;
@@ -213,7 +222,8 @@ export function buildMockDb() {
         const ad = new Date(start.getFullYear(), 6, 15);
         db.students.push({
           id: sid, person_id: p.id, application_id: aid, student_number: `MT${start.getFullYear()}${pad(sid)}`,
-          admission_date: dateOnly(ad), department: app.application_data.preferred_course, enrollment_status: "ACTIVE", created_at: iso(ad),
+          maa_id: `MAA${String(sid).padStart(6, "0")}`, admission_date: dateOnly(ad),
+          department: app.application_data.preferred_course, enrollment_status: "ACTIVE", graduation_year: ad.getFullYear() + 4, volunteering_details: "", created_at: iso(ad),
         });
         emit("student", sid, "STUDENT_ENROLLED", { person_id: p.id, application_id: aid }, later);
       }
@@ -229,6 +239,7 @@ export function buildMockDb() {
       id: eid, event_name, description: `${event_name} for Maatram scholars`, event_date: dateOnly(when),
       location: pick(["Chennai HQ", "Online", "Trichy Centre", "Madurai Centre"]), created_at: iso(when),
     });
+
     if (when < new Date(2026, 10, 12)) {
       active.forEach((s) => {
         if (rnd() < 0.15) return;
@@ -238,6 +249,30 @@ export function buildMockDb() {
         });
       });
       emit("college_event", eid, "ATTENDANCE_MARKED", { count: active.length }, when);
+    }
+  });
+
+  db.volunteer_opportunities.push(
+    { id: 1, title: "Community tutoring day", description: "Support school students with reading and homework.", event_date: "2026-12-20", location: "Chennai Centre", volunteers_needed: 5, eligible_department: "", status: "OPEN", created_at: iso(new Date(2026, 11, 1)) },
+    { id: 2, title: "Digital literacy drive", description: "Help families learn basic digital skills.", event_date: "2026-12-22", location: "Madurai Centre", volunteers_needed: 3, eligible_department: "Engineering", status: "OPEN", created_at: iso(new Date(2026, 11, 2)) },
+  );
+  active.slice(0, 2).forEach((student) => {
+    db.volunteer_participations.push({
+      id: db.volunteer_participations.length + 1, opportunity_id: 1, student_id: student.id,
+      status: "REGISTERED", joined_at: iso(new Date(2026, 11, 5)),
+    });
+  });
+  active.slice(0, 8).forEach((student, index) => {
+    const count = index < 2 ? 4 - index : index < 5 ? 2 : 1;
+    for (let i = 0; i < count; i++) {
+      db.volunteer_activities.push({
+        id: db.volunteer_activities.length + 1, student_id: student.id,
+        activity_name: ["Community tutoring", "Digital literacy support", "Campus food collection"][i % 3],
+        event_date: dateOnly(new Date(2026, 8, 10 + i)),
+        details: "Participated in a Maatram community volunteering activity.",
+        document: null, review_status: "VERIFIED", reviewed_by: 1,
+        created_at: iso(new Date(2026, 8, 10 + i)),
+      });
     }
   });
 

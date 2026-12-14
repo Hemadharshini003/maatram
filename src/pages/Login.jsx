@@ -64,16 +64,41 @@ function StaffLogin({ onLogin }) {
 
 function ApplicantLogin({ onLogin }) {
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [sentEmail, setSentEmail] = useState("");
+  const [demoCode, setDemoCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e) => {
-    e.preventDefault();
+  const sendCode = async (address) => {
     setError("");
-    if (!email.trim()) { setError("Enter your email address"); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address.trim())) { setError("Enter a valid email address"); return; }
     setBusy(true);
     try {
-      const r = await api.applicantLookup(email);
+      const r = await api.requestApplicantOtp(address.trim().toLowerCase());
+      setSentEmail(r.email || address.trim().toLowerCase());
+      setDemoCode(r.demo_code || "");
+      setCode("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitEmail = (e) => {
+    e.preventDefault();
+    sendCode(email);
+  };
+
+  const submitCode = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!/^\d{6}$/.test(code)) { setError("Enter the 6-digit code"); return; }
+    setBusy(true);
+    try {
+      await api.verifyApplicantOtp(sentEmail, code);
+      const r = await api.applicantLookup(sentEmail);
       onLogin({ role: "APPLICANT", email: r.email, hasApplied: r.applications.length > 0 });
     } catch (err) {
       setError(err.message);
@@ -83,16 +108,36 @@ function ApplicantLogin({ onLogin }) {
   };
 
   return (
-    <form onSubmit={submit} noValidate>
-      <Field label="Email address" error={error} hint="New applicants fill the form. Returning applicants can track their status.">
-        <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} placeholder="you@example.com" autoComplete="email" autoFocus />
-      </Field>
-      <button type="submit" className="btn btn-primary" style={{ width: "100%" }} disabled={busy}>
-        {busy ? "Signing in…" : "Continue"}
-      </button>
-      <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>Prototype: the real portal sends a one-time code to this email before signing in.</p>
-      {USE_MOCK && <DemoEmails onPick={(v) => { setEmail(v); setError(""); }} />}
-    </form>
+    <>
+      {!sentEmail ? (
+        <form onSubmit={submitEmail} noValidate>
+          <Field label="Email address" error={error} hint="A one-time code is required before you can apply or view your status.">
+            <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); setError(""); }} placeholder="you@example.com" autoComplete="email" autoFocus />
+          </Field>
+          {USE_MOCK && <div className="demo-hint">Demo only: no email is sent. A test code will be shown on the next step.</div>}
+          <button type="submit" className="btn btn-primary" style={{ width: "100%" }} disabled={busy}>
+            {busy ? "Preparing code…" : "Send verification code"}
+          </button>
+          {USE_MOCK && <DemoEmails onPick={(v) => { setEmail(v); setError(""); }} />}
+        </form>
+      ) : (
+        <form onSubmit={submitCode} noValidate>
+          <p className="muted">Enter the 6-digit code for <strong>{sentEmail}</strong>.</p>
+          {USE_MOCK && demoCode && <div className="result-box">Demo verification code: <strong className="mono">{demoCode}</strong> · valid for 5 minutes</div>}
+          {!USE_MOCK && <div className="result-box">A verification code has been sent to your email address.</div>}
+          <Field label="Verification code" error={error}>
+            <input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => { setCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setError(""); }} autoFocus />
+          </Field>
+          <button type="submit" className="btn btn-primary" style={{ width: "100%" }} disabled={busy}>
+            {busy ? "Verifying…" : "Verify and continue"}
+          </button>
+          <div className="row gap-sm" style={{ justifyContent: "space-between", marginTop: 10 }}>
+            <button type="button" className="btn" disabled={busy} onClick={() => { setSentEmail(""); setDemoCode(""); setCode(""); setError(""); }}>Change email</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => sendCode(sentEmail)}>Send a new code</button>
+          </div>
+        </form>
+      )}
+    </>
   );
 }
 

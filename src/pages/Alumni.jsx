@@ -46,6 +46,7 @@ export default function Alumni() {
               { key: "graduation_year", label: "Batch" },
               { key: "current_title", label: "Current role" },
               { key: "current_company", label: "Company (as entered)" },
+              { key: "current_status", label: "Career status", render: (a) => <Badge value={a.current_status} /> },
               { key: "alumni_status", label: "Status", render: (a) => <Badge value={a.alumni_status} /> },
             ]}
           />

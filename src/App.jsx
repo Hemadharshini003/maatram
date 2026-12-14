@@ -10,6 +10,7 @@ import ApplicationDetail from "./pages/ApplicationDetail.jsx";
 import Students from "./pages/Students.jsx";
 import CollegeEvents from "./pages/CollegeEvents.jsx";
 import Attendance from "./pages/Attendance.jsx";
+import Volunteering from "./pages/Volunteering.jsx";
 import ApplicantPortal from "./pages/ApplicantPortal.jsx";
 import RejectedApplications from "./pages/RejectedApplications.jsx";
 import Alumni from "./pages/Alumni.jsx";
@@ -30,6 +31,7 @@ const ROUTES = [
   ["/students", Students],
   ["/events", CollegeEvents],
   ["/events/:id/attendance", Attendance],
+  ["/volunteering", Volunteering],
   ["/alumni", Alumni],
   ["/alumni/:id", AlumniDetail],
   ["/companies", Companies],
@@ -42,17 +44,24 @@ const ROUTES = [
 const NAV = [
   ["Overview", [["/", "Dashboard"], ["/persons", "People search"]]],
   ["Admissions", [["/cycles", "Admission cycles"], ["/applications", "Applications"], ["/rejected", "Rejected applications", "rejected"], ["/documents", "Documents"]]],
-  ["Students", [["/students", "Active students"], ["/events", "Events & attendance"]]],
+  ["Students", [["/students", "Active students"], ["/events", "Events & attendance"], ["/volunteering", "Volunteering"]]],
   ["Alumni", [["/alumni", "Alumni & careers"], ["/companies", "Companies"]]],
   ["System", [["/event-log", "Event log & replay"]]],
 ];
 
 export default function App() {
   const [user, setUser] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem("maatram-user")); } catch { return null; }
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("maatram-user"));
+      return saved?.role === "APPLICANT" ? null : saved;
+    } catch { return null; }
   });
   const login = (u) => {
-    try { sessionStorage.setItem("maatram-user", JSON.stringify(u)); } catch { /* ignore */ }
+    if (u.role !== "APPLICANT") {
+      try { sessionStorage.setItem("maatram-user", JSON.stringify(u)); } catch { /* ignore */ }
+    } else {
+      try { sessionStorage.removeItem("maatram-user"); } catch { /* ignore */ }
+    }
     setUser(u);
   };
   const logout = () => {

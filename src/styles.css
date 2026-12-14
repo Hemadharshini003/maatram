@@ -203,9 +203,62 @@ th.check, td.check { width: 36px; }
 /* applicant portal (separate sign-in) */
 .applicant-shell { min-height: 100vh; background: var(--bg); }
 .applicant-top { display: flex; align-items: center; gap: 12px; padding: 14px 24px; background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-.applicant-main { max-width: 800px; margin: 0 auto; padding: 24px 16px 48px; }
+.applicant-main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
 .tabs button { font: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 9px 14px; color: var(--ink-2); cursor: pointer; margin-bottom: -1px; }
 .tabs button:hover { color: var(--ink); }
 .tabs button.on { color: var(--ink); border-bottom-color: var(--brand); font-weight: 600; }
 .tabs.login-tabs button { flex: 1; }
+.form-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; list-style: none; padding: 0; margin: 0 0 22px; }
+.form-steps li { display: flex; align-items: center; gap: 7px; color: var(--ink-3); font-size: 12px; }
+.form-steps li span { width: 24px; height: 24px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: var(--gray); }
+.form-steps li.current { color: var(--ink); font-weight: 600; }
+.form-steps li.current span, .form-steps li.complete span { color: var(--brand-ink); background: var(--brand); }
+.form-step-title { margin: 0 0 14px; font-size: 17px; }
+.form-nav { margin-top: 20px; }
+.review-summary { display: grid; gap: 10px; }
+.review-summary section { border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-wrap: anywhere; }
+.review-summary h3 { margin: 0 0 5px; font-size: 13px; }
+.review-summary p { margin: 4px 0; }
+.review-summary ul { margin: 4px 0 0; padding-left: 20px; }
+.applicant-document-status { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+.applicant-document-status h3 { font-size: 13px; margin: 0 0 8px; }
+.applicant-document-status ul { list-style: none; display: grid; gap: 7px; margin: 0; padding: 0; }
+.applicant-document-status li { display: grid; grid-template-columns: minmax(120px, 1fr) auto auto; align-items: center; gap: 8px; font-size: 12px; }
+.applicant-document-status .field-error { grid-column: 1 / -1; }
+.confirm-check { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; }
+.confirm-check input { margin-top: 4px; }
+.demo-hint { background: var(--amber); color: var(--amber-ink); padding: 9px 11px; border-radius: 8px; font-size: 12px; margin-bottom: 12px; }
+.student-dashboard-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin: 4px 0 18px; }
+.student-dashboard-heading h1 { margin: 3px 0 4px; font-size: 24px; }
+.student-dashboard-heading p { margin: 0; }
+.eyebrow { color: var(--brand); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.student-dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; }
+.student-id-card { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; }
+.student-avatar { width: 72px; height: 88px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--bg); font-size: 26px; font-weight: 700; color: var(--brand); }
+.student-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.student-id-details { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.alumni-career-summary { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
+.alumni-career-summary .badge { width: fit-content; }
+.opportunity-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.opportunity-card { padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.opportunity-card h3 { margin: 0; font-size: 15px; }
+.opportunity-card p { margin: 10px 0; }
+.sibling-editor { margin-bottom: 16px; }
+.sibling-count-row { align-items: flex-end; }
+.sibling-count-row .field { max-width: 240px; }
+.sibling-item { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-top: 10px; }
+.qr-scanner { text-align: center; }
+.qr-scanner video { width: 100%; max-height: 300px; aspect-ratio: 4 / 3; object-fit: cover; background: #101418; border-radius: 10px; }
+.student-scan-card { display: flex; align-items: center; gap: 12px; border: 1px solid var(--line); background: var(--bg); border-radius: 9px; padding: 10px; margin: 12px 0; }
+.student-scan-photo { width: 52px; height: 62px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--brand); font-size: 20px; font-weight: 700; overflow: hidden; }
+.student-scan-photo img { width: 100%; height: 100%; object-fit: cover; }
+.student-scan-card > div:last-child { display: grid; gap: 3px; }
+@media (max-width: 700px) {
+  .form-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .form-steps li { font-size: 11px; }
+  .applicant-top { padding: 12px 16px; }
+  .student-dashboard-grid { grid-template-columns: 1fr; }
+  .student-id-card { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
+  .student-avatar { width: 60px; height: 76px; }
+}

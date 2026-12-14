@@ -6,10 +6,15 @@ import { Badge, Button, Card, ErrorBox, Field, Loading, Modal, PageHeader, fmtDa
 export default function ApplicationDetail({ params }) {
   const app = useAsync(() => api.getApplication(params.id), [params.id]);
   const [to, setTo] = useState(null);
+  const [documentReview, setDocumentReview] = useState(null);
   if (app.loading && !app.data) return <Loading />;
   if (app.error) return <ErrorBox error={app.error} onRetry={app.reload} />;
   const a = app.data;
   const d = a.application_data;
+  const requiredDocTypes = ["aadhaar", "income_certificate", "marksheet_10", "marksheet_12", "student_photo"];
+  const documentsRequired = Array.isArray(d.documents) && d.documents.length > 0;
+  const documentsVerified = !documentsRequired || requiredDocTypes.every((type) =>
+    a.documents.some((doc) => doc.doc_type === type && doc.review_status === "VERIFIED"));
 
   return (
     <>
@@ -20,7 +25,7 @@ export default function ApplicationDetail({ params }) {
           <>
             <Link to="/applications" className="btn">Back to list</Link>
             {a.allowed.map((s) => (
-              <Button key={s} variant={s === "SELECTED" ? "brand" : s === "REJECTED" ? "danger" : "default"} onClick={() => setTo(s)}>
+              <Button key={s} disabled={s === "SELECTED" && !documentsVerified} title={s === "SELECTED" && !documentsVerified ? "Verify all required documents before selecting" : undefined} variant={s === "SELECTED" ? "brand" : s === "REJECTED" ? "danger" : "default"} onClick={() => setTo(s)}>
                 {s === "REJECTED" ? "Reject" : s === "SELECTED" ? "Select" : human(s)}
               </Button>
             ))}
@@ -45,30 +50,50 @@ export default function ApplicationDetail({ params }) {
               <dt>HSC marks</dt><dd>{d.hsc_marks}%</dd>
               <dt>Family income</dt><dd>₹{d.family_income.toLocaleString("en-IN")} / year</dd>
               <dt>Preferred course</dt><dd>{d.preferred_course}</dd>
+              <dt>10th school / marks</dt><dd>{d.school_10 || "-"} / {d.marks_10 ?? "-" }%</dd>
+              <dt>12th school / marks</dt><dd>{d.school_12 || d.school || "-"} / {d.marks_12 ?? d.hsc_marks ?? "-"}%</dd>
               <dt>Submitted</dt><dd>{fmtDateTime(a.submitted_at)}</dd>
               <dt>Reviewed by</dt><dd>{a.reviewer || "-"}</dd>
             </dl>
           </Card>
+          <Card title="Family and referral details">
+            <dl className="kv">
+              <dt>Father</dt><dd>{d.father_name ? `${d.father_name} · ${d.father_job}` : "-"}</dd>
+              <dt>Mother</dt><dd>{d.mother_name ? `${d.mother_name} · ${d.mother_job}` : "-"}</dd>
+              <dt>Siblings ({d.siblings?.length ?? d.siblings_count ?? 0})</dt><dd>{d.siblings?.length ? d.siblings.map((sibling) => `${sibling.name} — ${sibling.education} — ${sibling.career}`).join("; ") : d.siblings_details || "None listed"}</dd>
+              <dt>Referral</dt><dd>{d.referral_source ? `${d.referral_source === "Other" ? d.referral_other : d.referral_source} · ${d.referral_name} · ${d.referral_phone}` : "-"}</dd>
+            </dl>
+          </Card>
+          {d.risk_flags?.length > 0 && (
+            <Card title="Needs manual review">
+              <div className="demo-hint">The demo found possible duplicate signals. This is not a fraud verdict; review the application and documents manually.</div>
+              <ul>{d.risk_flags.map((flag) => <li key={flag}>{flag}</li>)}</ul>
+            </Card>
+          )}
           <Card title="Documents">
+            {documentsRequired && <div className="demo-hint">Demo review: file metadata is shown, but file contents are not uploaded or available for visual inspection.</div>}
             {a.documents.length === 0 ? <div className="empty">No documents uploaded</div> : (
               <table>
                 <tbody>
                   {a.documents.map((doc) => (
                     <tr key={doc.id}>
-                      <td>{doc.file_name}</td>
+                      <td><strong>{doc.label || doc.doc_type || "Legacy document"}</strong><div className="muted">{doc.file_name}</div></td>
                       <td className="muted">{fmtSize(doc.file_size)}</td>
-                      <td><Badge value={doc.upload_status} /></td>
-                      <td className="mono muted">{doc.storage_key}</td>
+                      <td><Badge value={doc.upload_status} /><div className="muted">{doc.upload_status === "UPLOADED" ? "File metadata received" : "Upload was rejected"}</div></td>
+                      <td><Badge value={doc.review_status || "PENDING_REVIEW"} /><div className="muted">{doc.review_status === "VERIFIED" ? "Admin verified" : doc.review_status === "REJECTED" ? "Admin rejected" : "Waiting for admin review"}</div>{doc.review_reason && <div className="field-error">{doc.review_reason}</div>}</td>
+                      <td>{doc.doc_type && doc.review_status !== "VERIFIED" && <div className="row gap-sm"><Button variant="success" onClick={() => setDocumentReview({ doc, decision: "VERIFIED" })}>Verify</Button><Button variant="danger" onClick={() => setDocumentReview({ doc, decision: "REJECTED" })}>Reject</Button></div>}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             )}
+            {documentsRequired && !documentsVerified && <div className="field-error" style={{ marginTop: 10 }}>All five required documents must be verified before selecting this applicant.</div>}
           </Card>
           {a.student && (
             <Card title="Linked student record">
               <dl className="kv">
                 <dt>Student no.</dt><dd className="mono">{a.student.student_number}</dd>
+                <dt>Maa ID</dt><dd className="mono">{a.student.maa_id || "-"}</dd>
                 <dt>Department</dt><dd>{a.student.department}</dd>
                 <dt>Status</dt><dd><Badge value={a.student.enrollment_status} /></dd>
               </dl>
@@ -90,7 +115,33 @@ export default function ApplicationDetail({ params }) {
         </Card>
       </div>
       {to && <SingleStatusModal app={a} to={to} onClose={() => setTo(null)} onDone={() => { setTo(null); app.reload(); }} />}
+      {documentReview && <DocumentReviewModal application={a} review={documentReview} onClose={() => setDocumentReview(null)} onDone={() => { setDocumentReview(null); app.reload(); }} />}
     </>
+  );
+}
+
+function DocumentReviewModal({ application, review, onClose, onDone }) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const run = async () => {
+    if (review.decision === "REJECTED" && !reason.trim()) { setError("Enter why this document is invalid"); return; }
+    setBusy(true);
+    try {
+      await api.reviewApplicationDocument(application.id, review.doc.id, review.decision, reason.trim());
+      toast(review.decision === "VERIFIED" ? "Document marked verified" : "Document marked invalid");
+      onDone();
+    } catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Modal title={`${review.decision === "VERIFIED" ? "Verify" : "Reject"} ${review.doc.label || review.doc.doc_type}`} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant={review.decision === "REJECTED" ? "danger" : "primary"} disabled={busy} onClick={run}>{busy ? "Saving…" : "Confirm"}</Button></>}>
+      <p className="muted">{review.doc.file_name} · {fmtSize(review.doc.file_size)}</p>
+      {review.decision === "REJECTED" && <Field label="Reason (required)" error={error}><textarea maxLength={300} value={reason} onChange={(e) => { setReason(e.target.value); setError(""); }} /></Field>}
+      {review.decision === "VERIFIED" && <div className="demo-hint">In this prototype, this records an admin review decision; it does not inspect the file contents.</div>}
+      {review.decision === "REJECTED" && error && <div className="field-error">{error}</div>}
+    </Modal>
   );
 }
 

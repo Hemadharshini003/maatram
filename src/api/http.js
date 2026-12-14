@@ -41,6 +41,7 @@ export const httpApi = {
   listApplicationIds: (q) => get("/admin/applications/ids", q),
   getApplication: (id) => get(`/admin/applications/${id}`),
   bulkUpdateStatus: (body) => post("/admin/applications/bulk-status", body),
+  reviewApplicationDocument: (applicationId, documentId, decision, reason) => post(`/admin/applications/${applicationId}/documents/${documentId}/review`, { decision, reason }),
 
   listStudents: (q) => get("/admin/students", q),
   graduateStudents: (body) => post("/admin/students/graduate", body),
@@ -52,6 +53,11 @@ export const httpApi = {
   createCollegeEvent: (data) => post("/admin/college-events", data),
   getAttendance: (id) => get(`/admin/college-events/${id}/attendance`),
   markAttendance: (id, marks) => post(`/admin/college-events/${id}/attendance`, { marks }),
+  lookupStudentByMaaId: (maa_id) => get("/admin/students/by-maa-id", { maa_id }),
+  markAttendanceByMaaId: (id, maa_id) => post(`/admin/college-events/${id}/attendance/qr`, { maa_id }),
+  getVolunteeringAdmin: () => get("/admin/volunteering"),
+  createVolunteerOpportunity: (data) => post("/admin/volunteering/opportunities", data),
+  reviewVolunteerActivity: (id, decision, reason) => post(`/admin/volunteering/activities/${id}/review`, { decision, reason }),
 
   listAlumniRegistrations: (q) => get("/admin/alumni-registrations", q),
   reviewAlumniRegistration: (id, decision, reason) => post(`/admin/alumni-registrations/${id}/review`, { decision, reason }),
@@ -77,8 +83,17 @@ export const httpApi = {
   addAlumniFromStudent: (body) => post("/admin/alumni", body),
 
   // public applicant portal (no staff token needed)
+  requestApplicantOtp: (email) => post("/public/applicant/request-otp", { email }),
+  verifyApplicantOtp: (email, code) => post("/public/applicant/verify-otp", { email, code }),
   applicantLookup: (email) => post("/public/applicant/lookup", { email }),
   applicantSubmit: (email, form) => post("/public/applications", { email, ...form }),
+  updateStudentProfile: (email, profile) => post("/public/student/profile", { email, ...profile }),
+  updateAlumniCareerStatus: (email, career) => post("/public/alumni/career-status", { email, ...career }),
+  updateStudentVolunteering: (email, volunteering_details) => post("/public/student/volunteering", { email, volunteering_details }),
+  listStudentVolunteerOpportunities: (email) => post("/public/student/volunteering/opportunities", { email }),
+  joinVolunteerOpportunity: (email, id) => post("/public/student/volunteering/opportunities/join", { email, opportunity_id: id }),
+  listStudentVolunteerActivities: (email) => post("/public/student/volunteering/activities/list", { email }),
+  addStudentVolunteerActivity: (email, activity) => post("/public/student/volunteering/activities", { email, ...activity }),
 
   listRejected: (q) => get("/admin/applications/rejected", q),
   importStatus: (body) => post("/admin/applications/import-status", body),

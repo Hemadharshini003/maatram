@@ -11,6 +11,13 @@ export default function AlumniDetail({ params }) {
   if (a.error) return <ErrorBox error={a.error} onRetry={a.reload} />;
   const al = a.data;
   const current = al.careers.find((c) => c.is_current);
+  const careerStatusDetails = {
+    EMPLOYED: `${al.job_title || "-"} at ${al.company_name || "-"}`,
+    HIGHER_STUDIES: `${al.study_program || "-"} · ${al.institution_name || "-"}`,
+    GOVERNMENT_JOB: `${al.job_title || "-"} · ${al.government_department || "-"}`,
+    SEEKING_EMPLOYMENT: "Seeking employment",
+    OTHER: al.other_details || "Other status",
+  }[al.career_status];
 
   return (
     <>
@@ -22,8 +29,10 @@ export default function AlumniDetail({ params }) {
       <div className="stats">
         <div className="stat"><span className="stat-label">Current role</span><span className="stat-value" style={{ fontSize: 18 }}>{current?.job_title || "-"}</span><span className="stat-hint">{current?.company_name}</span></div>
         <div className="stat"><span className="stat-label">Jobs recorded</span><span className="stat-value">{al.careers.length}</span></div>
-        <div className="stat"><span className="stat-label">Status</span><span className="stat-value" style={{ fontSize: 18 }}><Badge value={al.alumni_status} /></span></div>
+        <div className="stat"><span className="stat-label">Career status</span><span className="stat-value" style={{ fontSize: 18 }}><Badge value={al.career_status || (current ? "EMPLOYED" : "NOT_REPORTED")} /></span></div>
+        <div className="stat"><span className="stat-label">Alumni status</span><span className="stat-value" style={{ fontSize: 18 }}><Badge value={al.alumni_status} /></span></div>
       </div>
+      {careerStatusDetails && <Card title="Latest self-reported career / education status"><p style={{ margin: 0 }}>{careerStatusDetails}</p>{al.career_updated_at && <p className="muted" style={{ marginBottom: 0 }}>Updated {fmtDate(al.career_updated_at)}</p>}</Card>}
       <Card title="Career history" actions={<span className="muted" style={{ fontSize: 12 }}>Current profile = latest entry marked current</span>}>
         <Table
           rows={al.careers}

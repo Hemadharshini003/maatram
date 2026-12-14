@@ -47,6 +47,7 @@ export default function Students() {
               selectable={canSelect} selected={selected} onToggle={toggle} onToggleAll={toggleAll}
               columns={[
                 { key: "student_number", label: "Student no.", render: (s) => <span className="mono">{s.student_number}</span> },
+                { key: "maa_id", label: "Maa ID", render: (s) => <span className="mono">{s.maa_id || "-"}</span> },
                 { key: "name", label: "Name", render: (s) => <strong>{s.name}</strong> },
                 { key: "department", label: "Department" },
                 { key: "admission_date", label: "Admitted", render: (s) => fmtDate(s.admission_date) },

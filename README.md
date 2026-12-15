@@ -1,6 +1,6 @@
 # Maatram Admin – Student Lifecycle Platform (MH26-05)
 
-Admin-side frontend for the Maatram HackForge problem statement **MH26-05: Student Lifecycle Platform**.
+Admin-side frontend and student dashboard for the Maatram HackForge problem statement **MH26-05: Student Lifecycle Platform**.
 Built with **React + Vite**.
 
 It runs **without a backend** using built-in synthetic data (no real student details), and switches to the

@@ -66,12 +66,12 @@ export default function ApplicationDetail({ params }) {
           </Card>
           {d.risk_flags?.length > 0 && (
             <Card title="Needs manual review">
-              <div className="demo-hint">The demo found possible duplicate signals. This is not a fraud verdict; review the application and documents manually.</div>
+              <div className="demo-hint">Potential duplicate details need manual review. These signals do not determine whether an application is fraudulent.</div>
               <ul>{d.risk_flags.map((flag) => <li key={flag}>{flag}</li>)}</ul>
             </Card>
           )}
           <Card title="Documents">
-            {documentsRequired && <div className="demo-hint">Demo review: file metadata is shown, but file contents are not uploaded or available for visual inspection.</div>}
+            {documentsRequired && <div className="demo-hint">Only file details are available here. File contents are not uploaded or available for inspection.</div>}
             {a.documents.length === 0 ? <div className="empty">No documents uploaded</div> : (
               <table>
                 <tbody>
@@ -92,7 +92,7 @@ export default function ApplicationDetail({ params }) {
           {a.student && (
             <Card title="Linked student record">
               <dl className="kv">
-                <dt>Student no.</dt><dd className="mono">{a.student.student_number}</dd>
+                <dt>Application ID</dt><dd className="mono">{a.student.application_number || a.application_number}</dd>
                 <dt>Maa ID</dt><dd className="mono">{a.student.maa_id || "-"}</dd>
                 <dt>Department</dt><dd>{a.student.department}</dd>
                 <dt>Status</dt><dd><Badge value={a.student.enrollment_status} /></dd>
@@ -105,9 +105,9 @@ export default function ApplicationDetail({ params }) {
             {a.history.map((e) => (
               <li key={e.id} className="t-application">
                 <div className="t-title">
-                  {e.event_type === "APPLICATION_STATUS_CHANGED" ? <>{human(e.event_data.from)} → <Badge value={e.event_data.to} /></> : human(e.event_type)}
+                  {e.event_type === "APPLICATION_STATUS_CHANGED" ? <>{human(e.event_data.from)} → <Badge value={e.event_data.to} />{e.event_data.changed_by_name ? ` · by ${e.event_data.changed_by_name}` : ""}</> : human(e.event_type)}
                 </div>
-                <div className="t-meta">{fmtDateTime(e.occurred_at)}{e.event_data.changed_by ? ` · staff #${e.event_data.changed_by}` : ""}</div>
+                <div className="t-meta">{fmtDateTime(e.occurred_at)}{["APPLICATION_DRAFTED", "APPLICATION_SUBMITTED"].includes(e.event_type) ? " · Applicant" : ""}</div>
                 {e.event_data.reason && <div className="t-reason">Reason: {e.event_data.reason}</div>}
               </li>
             ))}
@@ -139,7 +139,7 @@ function DocumentReviewModal({ application, review, onClose, onDone }) {
     <Modal title={`${review.decision === "VERIFIED" ? "Verify" : "Reject"} ${review.doc.label || review.doc.doc_type}`} onClose={onClose} footer={<><Button onClick={onClose}>Cancel</Button><Button variant={review.decision === "REJECTED" ? "danger" : "primary"} disabled={busy} onClick={run}>{busy ? "Saving…" : "Confirm"}</Button></>}>
       <p className="muted">{review.doc.file_name} · {fmtSize(review.doc.file_size)}</p>
       {review.decision === "REJECTED" && <Field label="Reason (required)" error={error}><textarea maxLength={300} value={reason} onChange={(e) => { setReason(e.target.value); setError(""); }} /></Field>}
-      {review.decision === "VERIFIED" && <div className="demo-hint">In this prototype, this records an admin review decision; it does not inspect the file contents.</div>}
+      {review.decision === "VERIFIED" && <div className="demo-hint">This records the admin's review decision; it does not inspect file contents.</div>}
       {review.decision === "REJECTED" && error && <div className="field-error">{error}</div>}
     </Modal>
   );

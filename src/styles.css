@@ -52,6 +52,8 @@ a:hover { text-decoration: underline; }
 .topbar .search { flex: 1; max-width: 420px; }
 .mock-pill { font-size: 11px; background: var(--amber); color: var(--amber-ink); padding: 3px 9px; border-radius: 99px; }
 .user-chip { display: flex; align-items: center; gap: 8px; color: var(--ink-2); }
+.user-chip > div:last-child { display: grid; line-height: 1.25; }
+.user-chip .user-email { color: var(--ink-3); font-size: 11px; }
 .avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
 
 .page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
@@ -234,10 +236,12 @@ th.check, td.check { width: 36px; }
 .student-dashboard-heading p { margin: 0; }
 .eyebrow { color: var(--brand); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .student-dashboard-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; }
-.student-id-card { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; }
+.student-id-card { display: grid; grid-template-columns: 72px minmax(0, 1fr) 112px; gap: 14px; align-items: center; }
 .student-avatar { width: 72px; height: 88px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--bg); font-size: 26px; font-weight: 700; color: var(--brand); }
 .student-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .student-id-details { display: grid; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
+.student-qr { display: grid; place-items: center; }
+.student-qr svg { display: block; max-width: 100%; height: auto; }
 .alumni-career-summary { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
 .alumni-career-summary .badge { width: fit-content; }
 .opportunity-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
@@ -259,6 +263,6 @@ th.check, td.check { width: 36px; }
   .form-steps li { font-size: 11px; }
   .applicant-top { padding: 12px 16px; }
   .student-dashboard-grid { grid-template-columns: 1fr; }
-  .student-id-card { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
+  .student-id-card { grid-template-columns: 60px minmax(0, 1fr) 88px; gap: 8px; }
   .student-avatar { width: 60px; height: 76px; }
 }

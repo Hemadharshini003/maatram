@@ -21,7 +21,7 @@ export default function Volunteering() {
                   <thead><tr><th>Activity</th><th>Date / location</th><th>Eligible students</th><th>Places filled</th><th>Status</th></tr></thead>
                   <tbody>{data.data.opportunities.map((item) => (
                     <tr key={item.id}>
-                      <td><strong>{item.title}</strong><div className="muted">{item.description}</div>{item.participants.length > 0 && <div className="muted">Registered: {item.participants.map((person) => `${person.student_name} (${person.maa_id})`).join(", ")}</div>}</td>
+                      <td><strong>{item.title}</strong><div className="muted">{item.description}</div>{item.participants.length > 0 && <div className="muted">Registered: {item.participants.map((person) => `${person.student_name} (Application ID: ${person.application_number || "-"}, Maa ID: ${person.maa_id || "-"})`).join(", ")}</div>}</td>
                       <td>{fmtDate(item.event_date)}<div className="muted">{item.location}</div></td>
                       <td>{item.eligible_department || "All active students"}</td>
                       <td>{item.registered} / {item.participants_needed}</td>
@@ -39,7 +39,7 @@ export default function Volunteering() {
                   <thead><tr><th>Student</th><th>Activity</th><th>Date</th><th>Evidence</th><th>Review</th><th>Actions</th></tr></thead>
                   <tbody>{data.data.activities.map((activity) => (
                     <tr key={activity.id}>
-                      <td><strong>{activity.student_name}</strong><div className="muted">{activity.student_number} · {activity.maa_id} · {activity.department}</div></td>
+                      <td><strong>{activity.student_name}</strong><div className="muted">Application ID: {activity.application_number || "-"} · Maa ID: {activity.maa_id || "-"} · {activity.department}</div></td>
                       <td><strong>{activity.activity_name}</strong><div className="muted">{activity.details}</div></td>
                       <td>{fmtDate(activity.event_date)}</td>
                       <td>{activity.document ? <span title={`${activity.document.content_type}, ${activity.document.file_size} bytes`}>{activity.document.file_name}</span> : <span className="muted">Not provided</span>}</td>
@@ -50,14 +50,14 @@ export default function Volunteering() {
                 </table>
               </div>
             )}
-            <div className="demo-hint" style={{ marginTop: 12 }}>Uploaded file contents are not stored in this prototype. Review is based on the submitted activity details and document metadata.</div>
+            <div className="demo-hint" style={{ marginTop: 12 }}>File contents are not stored. Reviews use the activity details and file metadata.</div>
           </Card>
           <Card title="Active student volunteering ranking">
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Rank</th><th>Student</th><th>Maa ID</th><th>Department</th><th>Verified activities</th></tr></thead>
+                <thead><tr><th>Rank</th><th>Student</th><th>Application ID</th><th>Maa ID</th><th>Department</th><th>Verified activities</th></tr></thead>
                 <tbody>{data.data.ranking.map((student, index) => (
-                  <tr key={student.student_id}><td>{index + 1}</td><td>{student.student_name}<div className="muted">{student.student_number}</div></td><td className="mono">{student.maa_id}</td><td>{student.department}</td><td>{student.verified_activities}</td></tr>
+                  <tr key={student.student_id}><td>{index + 1}</td><td>{student.student_name}</td><td className="mono">{student.application_number || "-"}</td><td className="mono">{student.maa_id || "-"}</td><td>{student.department}</td><td>{student.verified_activities}</td></tr>
                 ))}</tbody>
               </table>
             </div>

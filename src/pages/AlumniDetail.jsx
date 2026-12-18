@@ -23,7 +23,7 @@ export default function AlumniDetail({ params }) {
     <>
       <PageHeader
         title={`${al.person.first_name} ${al.person.last_name}`}
-        subtitle={`${al.department} · Batch of ${al.graduation_year}`}
+        subtitle={`${al.department} · Batch of ${al.graduation_year} · Application ID: ${al.application_number || "-"} · Maa ID: ${al.maa_id || "-"}`}
         actions={<><Link to="/alumni" className="btn">All alumni</Link><Link to={`/persons/${al.person_id}`} className="btn">Full timeline</Link><Button variant="primary" onClick={() => setAdding(true)}>Add job</Button></>}
       />
       <div className="stats">

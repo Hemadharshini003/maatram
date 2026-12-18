@@ -9,6 +9,13 @@ function rnd() {
 const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
 const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
 const pad = (n, w = 4) => String(n).padStart(w, "0");
+export const maaIdForApplicant = (batchStartYear, applicantId) => {
+  const year = Number(batchStartYear);
+  const id = Number(applicantId);
+  if (!Number.isInteger(year) || year < 2000 || year > 2099) throw new RangeError("A valid batch start year is required to create a Maa ID");
+  if (!Number.isSafeInteger(id) || id < 1) throw new RangeError("A valid applicant ID is required to create a Maa ID");
+  return `MAA${String(year).slice(-2)}${pad(id, 5)}`;
+};
 const iso = (d) => new Date(d).toISOString();
 const dateOnly = (d) => iso(d).slice(0, 10);
 const uuid = () =>
@@ -88,13 +95,13 @@ export function buildMockDb() {
     return p;
   };
 
-  // Staff users
-  const staffPeople = ["Admin", "Reviewer"].map((role, i) => {
+  // Admin users
+  const staffPeople = ["Admin 1", "Admin 2"].map((name, i) => {
     const when = new Date(2023, 0, 5 + i);
     const p = newPerson(when);
     db.users.push({
-      id: i + 1, person_id: p.id, email: i === 0 ? "admin@maatram.org" : "reviewer@maatram.org",
-      password_hash: "<bcrypt-hash>", user_type: i === 0 ? "ADMIN" : "STAFF", is_active: true, created_at: iso(when),
+      id: i + 1, person_id: p.id, email: i === 0 ? "admin@maatram.org" : "admin2@maatram.org",
+      name, password_hash: "<bcrypt-hash>", user_type: "ADMIN", is_active: true, created_at: iso(when),
     });
     return p;
   });
@@ -115,8 +122,8 @@ export function buildMockDb() {
     const sid = db.students.length + 1;
     const dept = pick(DEPTS);
     db.students.push({
-      id: sid, person_id: p.id, application_id: null, student_number: `MT${admitYear}${pad(sid)}`,
-      maa_id: `MAA${String(sid).padStart(6, "0")}`, admission_date: dateOnly(when), department: dept,
+      id: sid, person_id: p.id, application_id: null,
+      maa_id: maaIdForApplicant(admitYear, p.id), admission_date: dateOnly(when), department: dept,
       enrollment_status: "GRADUATED", graduation_year: admitYear + 4, volunteering_details: "", created_at: iso(when),
     });
     emit("student", sid, "STUDENT_ENROLLED", { person_id: p.id, department: dept }, when);
@@ -221,8 +228,8 @@ export function buildMockDb() {
         const sid = db.students.length + 1;
         const ad = new Date(start.getFullYear(), 6, 15);
         db.students.push({
-          id: sid, person_id: p.id, application_id: aid, student_number: `MT${start.getFullYear()}${pad(sid)}`,
-          maa_id: `MAA${String(sid).padStart(6, "0")}`, admission_date: dateOnly(ad),
+          id: sid, person_id: p.id, application_id: aid,
+          maa_id: maaIdForApplicant(ad.getFullYear(), p.id), admission_date: dateOnly(ad),
           department: app.application_data.preferred_course, enrollment_status: "ACTIVE", graduation_year: ad.getFullYear() + 4, volunteering_details: "", created_at: iso(ad),
         });
         emit("student", sid, "STUDENT_ENROLLED", { person_id: p.id, application_id: aid }, later);

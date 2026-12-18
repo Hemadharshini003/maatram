@@ -35,7 +35,8 @@ export default function AlumniRegistrations() {
             onRowClick={(r) => navigate(`/persons/${r.person_id}`)}
             columns={[
               { key: "name", label: "Name", render: (r) => <strong>{r.name}</strong> },
-              { key: "student_number", label: "Student no.", render: (r) => <span className="mono">{r.student_number || "-"}</span> },
+              { key: "application_number", label: "Application ID", render: (r) => <span className="mono">{r.application_number || "-"}</span> },
+              { key: "maa_id", label: "Maa ID", render: (r) => <span className="mono">{r.maa_id || "-"}</span> },
               { key: "dept", label: "Dept / year", render: (r) => `${r.department} · ${r.graduation_year}` },
               { key: "job", label: "Says they work at", render: (r) => <>{r.current_job_title}<div className="muted" style={{ fontSize: 12 }}>{r.current_company}</div></> },
               { key: "registered_at", label: "Requested", render: (r) => fmtDate(r.registered_at) },

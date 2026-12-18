@@ -53,7 +53,14 @@ export default function App() {
   const [user, setUser] = useState(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem("maatram-user"));
-      return saved?.role === "APPLICANT" ? null : saved;
+      if (!saved || saved.role === "APPLICANT") return null;
+      if (USE_MOCK) {
+        const restored = api.restoreUser(saved);
+        if (!restored) return null;
+        try { sessionStorage.setItem("maatram-user", JSON.stringify(restored)); } catch { /* ignore */ }
+        return restored;
+      }
+      return saved;
     } catch { return null; }
   });
   const login = (u) => {
@@ -132,10 +139,12 @@ function Shell({ user, onLogout }) {
             <input type="search" placeholder="Search anyone by name, email or phone…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%" }} aria-label="Search people" />
           </form>
           <div className="spacer" />
-          {USE_MOCK && <span className="mock-pill" title="HackForge prototype using built-in synthetic data">Prototype · demo data</span>}
           <div className="user-chip">
             <div className="avatar">{user.name?.[0] || "A"}</div>
-            <span>{user.email}</span>
+            <div>
+              <span>Welcome, {user.name || user.email}</span>
+              <span className="user-email">{user.email}</span>
+            </div>
           </div>
           <button className="btn" onClick={onLogout}>Log out</button>
         </div>

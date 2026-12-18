@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
 import { api } from "../api/index.js";
 import { Badge, Button, Card, ErrorBox, Field, Loading, Modal, fmtDate, fmtDateTime, human, useAsync, useToast } from "../components/ui.jsx";
 
@@ -17,9 +18,10 @@ export default function ApplicantPortal({ applicant, onLogout }) {
   useEffect(() => {
     const student = account.data?.student;
     if (account.loading || !student || !["ACTIVE", "GRADUATED"].includes(student.enrollment_status)) return;
+    const identity = student.maa_id || student.application_number || student.id;
     const key = student.enrollment_status === "GRADUATED"
-      ? `maatram-alumni-${student.student_number}-${student.graduation_year}`
-      : `maatram-welcome-${student.student_number}`;
+      ? `maatram-alumni-${identity}-${student.graduation_year}`
+      : `maatram-welcome-${identity}`;
     if (welcomeShown.current.has(key)) return;
     welcomeShown.current.add(key);
     if (!sessionStorage.getItem(key)) {
@@ -82,14 +84,14 @@ export default function ApplicantPortal({ applicant, onLogout }) {
             {isAlumnus ? (
               <>
                 <p>Your batch has completed. You are now a <strong>Maatram alumnus</strong>.</p>
-                <p className="muted">Batch of <span className="mono">{account.data.alumni.graduation_year}</span> · Student no. <span className="mono">{account.data.student.student_number}</span></p>
+                <p className="muted">Batch of <span className="mono">{account.data.alumni.graduation_year}</span> · Application ID: <span className="mono">{account.data.student.application_number || "-"}</span> · Maa ID: <span className="mono">{account.data.student.maa_id || "-"}</span></p>
                 <p>Use your alumni dashboard to update your job, higher studies or government service details.</p>
               </>
             ) : (
               <>
                 <p>Your application is confirmed. You are now a <strong>Maatram student</strong>.</p>
-                <p className="muted">Application ID <span className="mono">{account.data.applications.find((a) => a.status === "SELECTED")?.application_number || "-"}</span></p>
-                <p className="muted">Student no. <span className="mono">{account.data.student.student_number}</span></p>
+                <p className="muted">Application ID: <span className="mono">{account.data.student.application_number || account.data.applications.find((a) => a.status === "SELECTED")?.application_number || "-"}</span></p>
+                <p className="muted">Maa ID: <span className="mono">{account.data.student.maa_id || "-"}</span></p>
               </>
             )}
           </Modal>
@@ -106,7 +108,7 @@ function FormTab({ account, onDone, onTrack }) {
     <Card title="Application form">
       <div className="empty">
         {current
-          ? <>You have already applied for {account.openCycle.cycle_name} (ID <span className="mono">{current.application_number}</span>).</>
+          ? <>You have already applied for {account.openCycle.cycle_name} (Application ID <span className="mono">{current.application_number}</span>).</>
           : "Applications are closed right now. Please check back when the next cycle opens."}
       </div>
       {current && <div style={{ textAlign: "center" }}><Button variant="primary" onClick={onTrack}>See my status</Button></div>}
@@ -125,8 +127,8 @@ function TrackerTab({ account, onApply, onRefresh }) {
       {st && (
         <div className="result-box" style={{ marginTop: 0, marginBottom: 12 }}>
           {st.enrollment_status === "ACTIVE"
-            ? <>You are now an <strong>active Maatram student</strong> · student no. <span className="mono">{st.student_number}</span> · {st.department}</>
-            : <>You have passed out and are part of the <strong>Maatram alumni</strong> network · student no. <span className="mono">{st.student_number}</span></>}
+            ? <>You are an <strong>active Maatram student</strong> · {st.department}<br />Application ID: <span className="mono">{st.application_number || "-"}</span> · Maa ID: <span className="mono">{st.maa_id || "-"}</span></>
+            : <>You are part of the <strong>Maatram alumni</strong> network<br />Application ID: <span className="mono">{st.application_number || "-"}</span> · Maa ID: <span className="mono">{st.maa_id || "-"}</span></>}
         </div>
       )}
       {account.applications.length === 0 ? (
@@ -169,7 +171,7 @@ function AppStatus({ app }) {
           <Badge value={app.status} />
         </div>
       </div>
-      <div className="result-box" style={{ marginBottom: 8 }}><strong>Maatram update:</strong> {updates[app.status] || `Your application status is ${human(app.status)}.`} <span className="muted">Demo update only; no email is sent.</span></div>
+      <div className="result-box" style={{ marginBottom: 8 }}><strong>Maatram update:</strong> {updates[app.status] || `Your application status is ${human(app.status)}.`} <span className="muted">Email notifications are not enabled.</span></div>
       <ol className="tracker" aria-label="Application progress">
         {TRACK.map((s) => (
           <li key={s} className={`${reached(s) ? "on" : ""} ${s === "DECISION" && app.status === "REJECTED" ? "bad" : ""}`}>
@@ -348,7 +350,7 @@ function DocumentationStep({ f, errors, setDocument }) {
   };
   return (
     <>
-      <div className="demo-hint">Demo only: selected file names and metadata are stored locally; file contents are not uploaded or verified. Admin review below is a workflow simulation.</div>
+      <div className="demo-hint">Files are not uploaded or verified here. Only file names and metadata are saved; admin review records a decision but does not verify file contents.</div>
       {REQUIRED_DOCUMENTS.map((doc) => (
         <Field key={doc.type} label={doc.label} error={errors[doc.type]} hint="PDF, JPG or PNG · maximum 5 MB">
           <input type="file" accept={doc.accept} onChange={(e) => {
@@ -508,10 +510,11 @@ function StudentDashboard({ account, onRefresh }) {
         <Button onClick={() => { onRefresh(); opportunities.reload(); activities.reload(); }}>Refresh</Button>
       </div>
       <div className="student-dashboard-grid">
-        <Card title="Student ID card">
+        <Card title="Maatram student card">
           <div className="student-id-card">
             <div className="student-avatar">{person.profile_photo_data ? <img src={person.profile_photo_data} alt="Your profile" /> : <span>{person.first_name?.[0] || "M"}</span>}</div>
-            <div className="student-id-details"><strong>{person.first_name} {person.last_name}</strong><span>{student.department}</span><span className="mono">{student.student_number}</span><span className="mono">Maa ID: {student.maa_id}</span><span>Batch {student.admission_date?.slice(0, 4)}–{student.graduation_year}</span></div>
+            <div className="student-id-details"><strong>{person.first_name} {person.last_name}</strong><span>{student.department}</span><span>Application ID: <span className="mono">{student.application_number || "-"}</span></span><span>Maa ID: <span className="mono">{student.maa_id || "-"}</span></span><span>Batch {student.admission_date?.slice(0, 4)}–{student.graduation_year}</span></div>
+            {student.maa_id && <div className="student-qr"><QRCodeSVG value={student.maa_id} size={112} includeMargin title="Maa ID attendance QR code" /></div>}
           </div>
         </Card>
         <StudentProfileCard email={email} person={person} onRefresh={onRefresh} />
@@ -617,7 +620,7 @@ function AlumniDashboard({ account, onRefresh }) {
         <div>
           <div className="eyebrow">Maatram alumnus</div>
           <h1>Welcome, {person.first_name}</h1>
-          <p className="muted">Batch {student.admission_date?.slice(0, 4)}–{alumni.graduation_year} · {student.department} · Student no. {student.student_number}</p>
+          <p className="muted">Batch {student.admission_date?.slice(0, 4)}–{alumni.graduation_year} · {student.department} · Application ID: {student.application_number || "-"} · Maa ID: {student.maa_id || "-"}</p>
         </div>
         <Button onClick={onRefresh}>Refresh</Button>
       </div>
@@ -634,7 +637,7 @@ function AlumniDashboard({ account, onRefresh }) {
       </div>
       <Card title="Maatram alumni">
         <p className="muted">Your student record remains linked to your original application. You can update your profile and career or study status here whenever it changes.</p>
-        <div className="row gap wrap"><span><strong>Graduation year:</strong> {alumni.graduation_year}</span><span><strong>Department:</strong> {student.department}</span><span><strong>Student ID:</strong> <span className="mono">{student.student_number}</span></span></div>
+        <div className="row gap wrap"><span><strong>Graduation year:</strong> {alumni.graduation_year}</span><span><strong>Department:</strong> {student.department}</span><span><strong>Application ID:</strong> <span className="mono">{student.application_number || "-"}</span></span><span><strong>Maa ID:</strong> <span className="mono">{student.maa_id || "-"}</span></span></div>
       </Card>
     </>
   );
@@ -748,7 +751,7 @@ function VolunteerActivityForm({ email, onSaved }) {
         {message && <div className="result-box">{message}</div>}
         <div className="row" style={{ justifyContent: "flex-end" }}><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Submitting…" : "Submit activity"}</button></div>
       </form>
-      <div className="demo-hint" style={{ marginTop: 12 }}>Prototype only: document contents are not uploaded or stored; only file metadata is recorded.</div>
+      <div className="demo-hint" style={{ marginTop: 12 }}>File contents are not uploaded or stored; only file metadata is recorded.</div>
     </Card>
   );
 }

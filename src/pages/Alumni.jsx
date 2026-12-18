@@ -40,7 +40,8 @@ export default function Alumni() {
             onRowClick={(a) => navigate(`/alumni/${a.id}`)}
             empty="No alumni match"
             columns={[
-              { key: "student_number", label: "Student no.", render: (a) => <span className="mono">{a.student_number}</span> },
+              { key: "application_number", label: "Application ID", render: (a) => <span className="mono">{a.application_number || "-"}</span> },
+              { key: "maa_id", label: "Maa ID", render: (a) => <span className="mono">{a.maa_id || "-"}</span> },
               { key: "name", label: "Name", render: (a) => <strong>{a.name}</strong> },
               { key: "department", label: "Department" },
               { key: "graduation_year", label: "Batch" },
@@ -87,13 +88,13 @@ function AddAlumni({ onClose, onSaved }) {
       {!student ? (
         <div className="field">
           <span className="field-label">Reference student</span>
-          <input type="search" placeholder="Search by name or student number" value={q} onChange={(e) => setQ(e.target.value)} autoFocus aria-label="Search students" />
+          <input type="search" placeholder="Name, Application ID or Maa ID" value={q} onChange={(e) => setQ(e.target.value)} autoFocus aria-label="Search students" />
           {errors.student && <span className="field-error">{errors.student}</span>}
           <div className="pick-list">
             {found.data?.length === 0 && <div className="empty" style={{ padding: 12 }}>No matching students who aren’t alumni yet</div>}
             {found.data?.map((s) => (
               <button key={s.id} type="button" className="pick" onClick={() => { setStudent(s); setErrors({}); }}>
-                <span><strong>{s.name}</strong><br /><span className="muted mono">{s.student_number}</span></span>
+                <span><strong>{s.name}</strong><br /><span className="muted">Application ID: <span className="mono">{s.application_number || "-"}</span> · Maa ID: <span className="mono">{s.maa_id || "-"}</span></span></span>
                 <span className="muted">{s.department} · admitted {s.admission_date.slice(0, 4)}</span>
               </button>
             ))}
@@ -101,7 +102,7 @@ function AddAlumni({ onClose, onSaved }) {
         </div>
       ) : (
         <div className="result-box" style={{ marginTop: 0, marginBottom: 12, display: "flex", alignItems: "center", gap: 10 }}>
-          <span><strong>{student.name}</strong> · <span className="mono">{student.student_number}</span> · {student.department}</span>
+          <span><strong>{student.name}</strong> · Application ID: <span className="mono">{student.application_number || "-"}</span> · Maa ID: <span className="mono">{student.maa_id || "-"}</span> · {student.department}</span>
           <span className="spacer" />
           <Button onClick={() => setStudent(null)}>Change</Button>
         </div>

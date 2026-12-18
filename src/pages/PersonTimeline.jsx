@@ -46,7 +46,8 @@ export default function PersonTimeline({ params }) {
           <Card title="Student record">
             {!student ? <div className="empty">Not a student yet</div> : (
               <dl className="kv">
-                <dt>Student no.</dt><dd className="mono">{student.student_number}</dd>
+                <dt>Application ID</dt><dd className="mono">{student.application_number || "-"}</dd>
+                <dt>Maa ID</dt><dd className="mono">{student.maa_id || "-"}</dd>
                 <dt>Department</dt><dd>{student.department}</dd>
                 <dt>Admitted</dt><dd>{fmtDate(student.admission_date)}</dd>
                 <dt>Status</dt><dd><Badge value={student.enrollment_status} /></dd>

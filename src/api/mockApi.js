@@ -1,8 +1,16 @@
 // In-browser stand-in for the FastAPI backend.
 // Same function names and response shapes as api/http.js, so pages don't care which one runs.
-import { buildMockDb, DISTRICTS, normalizeCompany, uuid, iso } from "./mockData.js";
+import { buildMockDb, DISTRICTS, maaIdForApplicant, normalizeCompany, uuid, iso } from "./mockData.js";
+import { zoneForDistrict } from "./zones.js";
 
 const KEY = "maatram-admin-mock-v1";
+function batchStartYearForStudent(student, applications, cycles) {
+  const application = applications.find((item) => item.id === student?.application_id);
+  const cycle = application && cycles.find((item) => item.id === application.cycle_id);
+  const year = Number(cycle?.academic_year?.slice(0, 4) || student?.admission_date?.slice(0, 4));
+  if (!Number.isInteger(year) || year < 2000 || year > 2099) throw new RangeError("A valid batch start year is required to create a Maa ID");
+  return year;
+}
 let db = load();
 
 function load() {
@@ -14,8 +22,18 @@ function load() {
         if (!Array.isArray(data[key])) data[key] = [];
       });
       if (!Array.isArray(data.alumni)) data.alumni = [];
+      data.users.forEach((user) => {
+        if (user.email === "admin@maatram.org") {
+          user.name = "Admin 1";
+          user.user_type = "ADMIN";
+        } else if (user.email === "reviewer@maatram.org" || user.email === "admin2@maatram.org") {
+          user.email = "admin2@maatram.org";
+          user.name = "Admin 2";
+          user.user_type = "ADMIN";
+        }
+      });
       data.students.forEach((student) => {
-        student.maa_id ||= `MAA${String(student.id).padStart(6, "0")}`;
+        student.maa_id = maaIdForApplicant(batchStartYearForStudent(student, data.applications, data.admission_cycles), student.person_id);
         student.volunteering_details ||= "";
         const admissionYear = Number(student.admission_date?.slice(0, 4));
         student.graduation_year ||= data.alumni.find((alumnus) => alumnus.student_id === student.id)?.graduation_year || (admissionYear ? admissionYear + 4 : null);
@@ -45,6 +63,13 @@ function validDateOnly(value) {
 const personName = (id) => {
   const p = db.persons.find((x) => x.id === id);
   return p ? `${p.first_name} ${p.last_name}` : "-";
+};
+const batchStartYear = (student) => batchStartYearForStudent(student, db.applications, db.admission_cycles);
+const applicationNumberForStudent = (student) => db.applications.find((a) => a.id === student?.application_id)?.application_number || null;
+const studentResponse = (student, extra = {}) => {
+  if (!student) return null;
+  const { student_number: _legacyNumber, ...record } = student;
+  return { ...record, application_number: applicationNumberForStudent(student), ...extra };
 };
 function studentForEmail(email) {
   const person = db.persons.find((p) => p.email.toLowerCase() === email);
@@ -130,8 +155,16 @@ export const mockApi = {
   login(email, password) {
     const u = db.users.find((x) => x.email === email.trim().toLowerCase() && x.is_active);
     if (!u || password !== "admin123") return fail(401, "Wrong email or password");
-    currentUser = { id: u.id, email: u.email, user_type: u.user_type, name: personName(u.person_id) };
+    currentUser = { id: u.id, email: u.email, user_type: u.user_type, name: u.name || personName(u.person_id) };
     return delay({ token: "mock-token", user: currentUser });
+  },
+  restoreUser(user) {
+    const email = user?.email === "reviewer@maatram.org" ? "admin2@maatram.org" : user?.email;
+    const account = db.users.find((item) => item.email === email && item.is_active);
+    currentUser = account
+      ? { id: account.id, email: account.email, user_type: account.user_type, name: account.name || personName(account.person_id) }
+      : null;
+    return currentUser;
   },
 
   // ---- dashboard ----
@@ -209,14 +242,22 @@ export const mockApi = {
   getApplication(id) {
     const a = db.applications.find((x) => x.id === Number(id));
     if (!a) return fail(404, "Application not found");
+    const history = db.domain_events.filter((e) => e.aggregate_type === "application" && e.aggregate_id === a.id)
+      .map((event) => {
+        const staffId = event.event_data.changed_by;
+        const staff = staffId && db.users.find((user) => user.id === staffId);
+        return staff
+          ? { ...event, event_data: { ...event.event_data, changed_by_name: event.event_data.changed_by_name || staff.name || personName(staff.person_id) } }
+          : event;
+      });
     return delay({
       ...a,
       person: db.persons.find((p) => p.id === a.person_id),
       cycle: db.admission_cycles.find((c) => c.id === a.cycle_id),
       documents: db.documents.filter((d) => d.application_id === a.id),
-      student: db.students.find((s) => s.application_id === a.id) || null,
-      reviewer: a.reviewed_by ? db.users.find((u) => u.id === a.reviewed_by)?.email : null,
-      history: db.domain_events.filter((e) => e.aggregate_type === "application" && e.aggregate_id === a.id),
+      student: studentResponse(db.students.find((s) => s.application_id === a.id)),
+      reviewer: a.reviewed_by ? (db.users.find((u) => u.id === a.reviewed_by)?.name || personName(db.users.find((u) => u.id === a.reviewed_by)?.person_id)) : null,
+      history,
       allowed: TRANSITIONS[a.status],
     });
   },
@@ -245,14 +286,14 @@ export const mockApi = {
       a.status = to_status;
       a.reviewed_by = currentUser?.id || 1;
       a.updated_at = now();
-      emit("application", a.id, "APPLICATION_STATUS_CHANGED", { from, to: to_status, reason: reason || null, changed_by: a.reviewed_by });
+      emit("application", a.id, "APPLICATION_STATUS_CHANGED", { from, to: to_status, reason: reason || null, changed_by: a.reviewed_by, changed_by_name: currentUser?.name || db.users.find((u) => u.id === a.reviewed_by)?.name || personName(db.users.find((u) => u.id === a.reviewed_by)?.person_id) });
       if (to_status === "SELECTED" && !db.students.some((s) => s.person_id === a.person_id)) {
         const sid = db.students.length + 1;
-        const year = new Date().getFullYear();
+        const year = batchStartYear({ person_id: a.person_id, application_id: a.id });
         db.students.push({
-          id: sid, person_id: a.person_id, application_id: a.id, student_number: `MT${year}${String(sid).padStart(4, "0")}`,
-          maa_id: `MAA${String(sid).padStart(6, "0")}`, admission_date: now().slice(0, 10), department: a.application_data.preferred_course, enrollment_status: "ACTIVE",
-          graduation_year: new Date().getFullYear() + 4, volunteering_details: a.application_data.volunteering_details || "", created_at: now(),
+          id: sid, person_id: a.person_id, application_id: a.id,
+          maa_id: maaIdForApplicant(year, a.person_id), admission_date: `${year}-07-15`, department: a.application_data.preferred_course, enrollment_status: "ACTIVE",
+          graduation_year: year + 4, volunteering_details: a.application_data.volunteering_details || "", created_at: now(),
         });
         emit("student", sid, "STUDENT_ENROLLED", { person_id: a.person_id, application_id: a.id });
       }
@@ -263,11 +304,21 @@ export const mockApi = {
   },
 
   // ---- students ----
-  listStudents({ search, enrollment_status, department, page = 1, pageSize = 20 } = {}) {
-    let rows = db.students.map((s) => ({ ...s, name: personName(s.person_id), profile_photo_data: db.persons.find((p) => p.id === s.person_id)?.profile_photo_data, attended: db.event_attendance.filter((x) => x.student_id === s.id && x.attendance_status === "PRESENT").length }));
+  listStudents({ search, enrollment_status, department, zone, page = 1, pageSize = 20 } = {}) {
+    let rows = db.students.map((s) => {
+      const application = db.applications.find((a) => a.id === s.application_id);
+      const district = application?.application_data.district || "";
+      const studentZone = zoneForDistrict(district);
+      return {
+        ...studentResponse(s), name: personName(s.person_id), district, zone: studentZone?.id || null, zone_label: studentZone?.label || null,
+        profile_photo_data: db.persons.find((p) => p.id === s.person_id)?.profile_photo_data,
+        attended: db.event_attendance.filter((x) => x.student_id === s.id && x.attendance_status === "PRESENT").length,
+      };
+    });
     if (enrollment_status) rows = rows.filter((s) => s.enrollment_status === enrollment_status);
     if (department) rows = rows.filter((s) => s.department === department);
-    if (search) rows = rows.filter((s) => match(search, s.name, s.student_number));
+    if (zone) rows = rows.filter((s) => s.zone === zone);
+    if (search) rows = rows.filter((s) => match(search, s.name, s.application_number, s.maa_id));
     rows.sort((a, b) => b.id - a.id);
     return delay(paginate(rows, page, pageSize));
   },
@@ -287,7 +338,7 @@ export const mockApi = {
     return delay({
       person: p, stage: stageOf(pid),
       applications: db.applications.filter((a) => a.person_id === pid).map((a) => ({ ...a, cycle_name: db.admission_cycles.find((c) => c.id === a.cycle_id)?.cycle_name })),
-      student,
+      student: studentResponse(student),
       attendance: student ? db.event_attendance.filter((x) => x.student_id === student.id).map((x) => ({ ...x, event_name: db.college_events.find((e) => e.id === x.event_id)?.event_name })) : [],
       alumni: alum || null,
       careers: alum ? careerRows(alum.id) : [],
@@ -316,18 +367,27 @@ export const mockApi = {
     if (!ev) return fail(404, "Event not found");
     const rows = db.students.filter((s) => s.enrollment_status === "ACTIVE").map((s) => {
       const a = db.event_attendance.find((x) => x.event_id === ev.id && x.student_id === s.id);
-      return { student_id: s.id, student_number: s.student_number, maa_id: s.maa_id, name: personName(s.person_id), department: s.department, attendance_status: a?.attendance_status || null };
+      return { student_id: s.id, application_number: applicationNumberForStudent(s), maa_id: s.maa_id, name: personName(s.person_id), department: s.department, attendance_status: a?.attendance_status || null };
     });
     return delay({ event: ev, rows });
   },
   markAttendance(eventId, marks) {
     const eid = Number(eventId);
+    if (!db.college_events.some((event) => event.id === eid)) return fail(404, "Event not found");
+    if (!Array.isArray(marks)) return fail(422, "Attendance marks must be a list");
+    const resolved = marks.map((mark) => ({
+      student: db.students.find((s) => s.maa_id === mark?.maa_id && s.enrollment_status === "ACTIVE"),
+      attendance_status: mark?.attendance_status,
+    }));
+    if (resolved.some(({ student, attendance_status }) => !student || !["PRESENT", "ABSENT", "EXCUSED"].includes(attendance_status))) {
+      return fail(422, "Each attendance mark must include an active student's Maa ID and a valid status");
+    }
     let changed = 0;
-    marks.forEach(({ student_id, attendance_status }) => {
-      let row = db.event_attendance.find((x) => x.event_id === eid && x.student_id === student_id);
+    resolved.forEach(({ student, attendance_status }) => {
+      let row = db.event_attendance.find((x) => x.event_id === eid && x.student_id === student.id);
       if (row && row.attendance_status === attendance_status) return;
       if (!row) {
-        row = { id: db.event_attendance.length + 1, event_id: eid, student_id };
+        row = { id: db.event_attendance.length + 1, event_id: eid, student_id: student.id };
         db.event_attendance.push(row);
       }
       row.attendance_status = attendance_status;
@@ -342,22 +402,22 @@ export const mockApi = {
   },
   lookupStudentByMaaId(maaId) {
     const id = typeof maaId === "string" ? maaId.trim().toUpperCase() : "";
-    if (!/^MAA\d{6,10}$/.test(id)) return fail(422, "Scan or enter a valid Maa ID");
+    if (!/^MAA\d{7,12}$/.test(id)) return fail(422, "Enter a Maa ID in the format MAA + batch year + applicant ID");
     const student = db.students.find((item) => item.maa_id === id && item.enrollment_status === "ACTIVE");
     if (!student) return fail(404, "No active Maatram student matches this Maa ID");
     const person = db.persons.find((item) => item.id === student.person_id);
-    return delay({ ...student, name: person ? `${person.first_name} ${person.last_name}` : "-", profile_photo_data: person?.profile_photo_data || null });
+    return delay(studentResponse(student, { name: person ? `${person.first_name} ${person.last_name}` : "-", profile_photo_data: person?.profile_photo_data || null }));
   },
   markAttendanceByMaaId(eventId, maaId) {
     const event = db.college_events.find((item) => item.id === Number(eventId));
     if (!event) return fail(404, "Event not found");
     const id = typeof maaId === "string" ? maaId.trim().toUpperCase() : "";
-    if (!/^MAA\d{6,10}$/.test(id)) return fail(422, "Scan or enter a valid Maa ID");
+    if (!/^MAA\d{7,12}$/.test(id)) return fail(422, "Enter a Maa ID in the format MAA + batch year + applicant ID");
     const student = db.students.find((item) => item.maa_id === id && item.enrollment_status === "ACTIVE");
     if (!student) return fail(404, "No active Maatram student matches this Maa ID");
     let attendance = db.event_attendance.find((item) => item.event_id === event.id && item.student_id === student.id);
     if (attendance?.attendance_status === "PRESENT") {
-      return delay({ already_present: true, student: { ...student, name: personName(student.person_id) } });
+      return delay({ already_present: true, student: studentResponse(student, { name: personName(student.person_id) }) });
     }
     if (!attendance) {
       attendance = { id: db.event_attendance.length + 1, event_id: event.id, student_id: student.id };
@@ -369,12 +429,15 @@ export const mockApi = {
     attendance.marked_at = now();
     emit("college_event", event.id, "ATTENDANCE_MARKED_BY_QR", { student_id: student.id, maa_id: student.maa_id });
     save();
-    return delay({ already_present: false, student: { ...student, name: personName(student.person_id) } });
+    return delay({ already_present: false, student: studentResponse(student, { name: personName(student.person_id) }) });
   },
 
   // ---- alumni_registrations -> alumni ----
   listAlumniRegistrations({ registration_status } = {}) {
-    let rows = db.alumni_registrations.map((r) => ({ ...r, name: personName(r.person_id), student_number: db.students.find((s) => s.id === r.student_id)?.student_number }));
+    let rows = db.alumni_registrations.map((r) => {
+      const student = db.students.find((s) => s.id === r.student_id);
+      return { ...r, name: personName(r.person_id), application_number: applicationNumberForStudent(student), maa_id: student?.maa_id || null };
+    });
     if (registration_status) rows = rows.filter((r) => r.registration_status === registration_status);
     return delay(rows.sort((a, b) => b.registered_at.localeCompare(a.registered_at)));
   },
@@ -414,9 +477,10 @@ export const mockApi = {
   listAlumni({ search, company, graduation_year } = {}) {
     let rows = db.alumni.map((a) => {
       const cur = careerRows(a.id).find((c) => c.is_current);
-      return { ...a, name: personName(a.person_id), student_number: db.students.find((s) => s.id === a.student_id)?.student_number || "-", current_company: a.company_name || cur?.company_name || "-", canonical_company: cur?.canonical_name || "", current_title: a.job_title || cur?.job_title || "-", current_status: a.career_status || (cur ? "EMPLOYED" : "NOT_REPORTED") };
+      const student = db.students.find((s) => s.id === a.student_id);
+      return { ...a, name: personName(a.person_id), application_number: applicationNumberForStudent(student), maa_id: student?.maa_id || null, current_company: a.company_name || cur?.company_name || "-", canonical_company: cur?.canonical_name || "", current_title: a.job_title || cur?.job_title || "-", current_status: a.career_status || (cur ? "EMPLOYED" : "NOT_REPORTED") };
     });
-    if (search) rows = rows.filter((a) => match(search, a.name, a.department));
+    if (search) rows = rows.filter((a) => match(search, a.name, a.department, a.application_number, a.maa_id));
     if (graduation_year) rows = rows.filter((a) => a.graduation_year === Number(graduation_year));
     if (company) {
       const want = normalizeCompany(company);
@@ -427,7 +491,8 @@ export const mockApi = {
   getAlumni(id) {
     const a = db.alumni.find((x) => x.id === Number(id));
     if (!a) return fail(404, "Alumnus not found");
-    return delay({ ...a, person: db.persons.find((p) => p.id === a.person_id), careers: careerRows(a.id), companies: db.companies });
+    const student = db.students.find((s) => s.id === a.student_id);
+    return delay({ ...a, application_number: applicationNumberForStudent(student), maa_id: student?.maa_id || null, person: db.persons.find((p) => p.id === a.person_id), careers: careerRows(a.id), companies: db.companies });
   },
   updateAlumniCareerStatus(email, career) {
     const e = (email || "").trim().toLowerCase();
@@ -626,7 +691,7 @@ export const mockApi = {
       const s = db.students.find((x) => x.id === Number(id));
       if (!s) { result.errors.push({ id, error: "Student not found" }); return; }
       if (db.alumni.some((a) => a.student_id === s.id)) { result.skipped++; return; } // already an alumnus
-      if (s.enrollment_status !== "ACTIVE") { result.errors.push({ id, student_number: s.student_number, error: `Student is ${s.enrollment_status.toLowerCase()}` }); return; }
+      if (s.enrollment_status !== "ACTIVE") { result.errors.push({ id, application_number: applicationNumberForStudent(s), maa_id: s.maa_id, error: `Student is ${s.enrollment_status.toLowerCase()}` }); return; }
       // one "transaction": student status + alumni row + events
       s.enrollment_status = "GRADUATED";
       s.graduation_year = year;
@@ -644,8 +709,8 @@ export const mockApi = {
   listStudentsForAlumni(q) {
     const taken = new Set(db.alumni.map((a) => a.student_id));
     const rows = db.students.filter((s) => !taken.has(s.id))
-      .map((s) => ({ ...s, name: personName(s.person_id) }))
-      .filter((s) => match(q, s.name, s.student_number))
+      .map((s) => studentResponse(s, { name: personName(s.person_id) }))
+      .filter((s) => match(q, s.name, s.application_number, s.maa_id))
       .slice(0, 20);
     return delay(rows);
   },
@@ -721,12 +786,11 @@ export const mockApi = {
       career_status: lifecycle.alumnus.career_status || (career ? "EMPLOYED" : "SEEKING_EMPLOYMENT"),
       company_name: lifecycle.alumnus.company_name || career?.company_name || "",
       job_title: lifecycle.alumnus.job_title || career?.job_title || "",
-      student_number: st?.student_number,
       careers: careerRows(lifecycle.alumnus.id),
     } : null;
     return delay({
       email: e, person: p ? { first_name: p.first_name, last_name: p.last_name, phone: p.phone, profile_photo_data: p.profile_photo_data || null } : null, openCycle: open,
-      student: st ? { id: st.id, student_number: st.student_number, maa_id: st.maa_id, department: st.department, enrollment_status: st.enrollment_status, admission_date: st.admission_date, graduation_year: lifecycle.graduationYear, graduated_this_session: lifecycle.newlyGraduated, volunteering_details: st.volunteering_details || "" } : null,
+      student: st ? { id: st.id, application_number: applicationNumberForStudent(st), maa_id: st.maa_id, department: st.department, enrollment_status: st.enrollment_status, admission_date: st.admission_date, graduation_year: lifecycle.graduationYear, graduated_this_session: lifecycle.newlyGraduated, volunteering_details: st.volunteering_details || "" } : null,
       alumni,
       applications: withHistory,
       canApply: !!open && !withHistory.some((a) => a.cycle_id === open.id),
@@ -991,15 +1055,15 @@ export const mockApi = {
       item.status = status;
       return { ...item, registered: participants.length, participants_needed: item.volunteers_needed, participants: participants.map((participant) => {
         const student = db.students.find((candidate) => candidate.id === participant.student_id);
-        return { ...participant, student_name: personName(student?.person_id), student_number: student?.student_number, maa_id: student?.maa_id, department: student?.department };
+        return { ...participant, student_name: personName(student?.person_id), application_number: applicationNumberForStudent(student), maa_id: student?.maa_id, department: student?.department };
       }) };
     }).sort((a, b) => b.created_at.localeCompare(a.created_at));
     const activities = db.volunteer_activities.map((activity) => {
       const student = db.students.find((candidate) => candidate.id === activity.student_id);
-      return { ...activity, student_name: personName(student?.person_id), student_number: student?.student_number, maa_id: student?.maa_id, department: student?.department, enrollment_status: student?.enrollment_status };
+      return { ...activity, student_name: personName(student?.person_id), application_number: applicationNumberForStudent(student), maa_id: student?.maa_id, department: student?.department, enrollment_status: student?.enrollment_status };
     }).sort((a, b) => b.event_date.localeCompare(a.event_date));
     const ranking = db.students.filter((student) => student.enrollment_status === "ACTIVE").map((student) => ({
-      student_id: student.id, student_name: personName(student.person_id), student_number: student.student_number,
+      student_id: student.id, student_name: personName(student.person_id), application_number: applicationNumberForStudent(student),
       maa_id: student.maa_id, department: student.department,
       verified_activities: db.volunteer_activities.filter((activity) => activity.student_id === student.id && activity.review_status === "VERIFIED").length,
     })).sort((a, b) => b.verified_activities - a.verified_activities || a.student_name.localeCompare(b.student_name));
@@ -1064,10 +1128,11 @@ export const mockApi = {
       }
       const from = a.status;
       a.status = to_status; a.reviewed_by = currentUser?.id || 1; a.updated_at = now();
-      emit("application", a.id, "APPLICATION_STATUS_CHANGED", { from, to: to_status, reason: why || null, changed_by: a.reviewed_by, via: "csv_import" });
+      emit("application", a.id, "APPLICATION_STATUS_CHANGED", { from, to: to_status, reason: why || null, changed_by: a.reviewed_by, changed_by_name: currentUser?.name || db.users.find((u) => u.id === a.reviewed_by)?.name || personName(db.users.find((u) => u.id === a.reviewed_by)?.person_id), via: "csv_import" });
       if (to_status === "SELECTED" && !db.students.some((s) => s.person_id === a.person_id)) {
         const sid = Math.max(...db.students.map((s) => s.id)) + 1;
-        db.students.push({ id: sid, person_id: a.person_id, application_id: a.id, student_number: `MT${new Date().getFullYear()}${String(sid).padStart(4, "0")}`, maa_id: `MAA${String(sid).padStart(6, "0")}`, admission_date: now().slice(0, 10), department: a.application_data.preferred_course, enrollment_status: "ACTIVE", graduation_year: new Date().getFullYear() + 4, volunteering_details: "", created_at: now() });
+        const year = batchStartYear({ person_id: a.person_id, application_id: a.id });
+        db.students.push({ id: sid, person_id: a.person_id, application_id: a.id, maa_id: maaIdForApplicant(year, a.person_id), admission_date: `${year}-07-15`, department: a.application_data.preferred_course, enrollment_status: "ACTIVE", graduation_year: year + 4, volunteering_details: "", created_at: now() });
         emit("student", sid, "STUDENT_ENROLLED", { person_id: a.person_id, application_id: a.id });
       }
       result.updated++;

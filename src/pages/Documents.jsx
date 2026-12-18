@@ -23,10 +23,10 @@ export default function Documents() {
 
   return (
     <>
-      <PageHeader title="Documents" subtitle="Browse demo document metadata and try the file type/size checks. This prototype does not upload file contents." />
-      <Card title="Test the upload rules">
-        <p className="muted" style={{ marginTop: 0 }}>Allowed: PDF, JPG, PNG up to 5 MB. Demo checks inspect file metadata only; production must validate and securely store file contents.</p>
-        <input type="file" onChange={tryFile} aria-label="Choose a file to test" />
+      <PageHeader title="Documents" subtitle="Review document records and check accepted file types and sizes." />
+      <Card title="Check a file">
+        <p className="muted" style={{ marginTop: 0 }}>PDF, JPG or PNG · up to 5 MB. Only file details are checked here; file contents are not uploaded or inspected.</p>
+        <input type="file" onChange={tryFile} aria-label="Choose a file to check" />
         {check && <div className="result-box" style={{ background: check.ok ? "var(--green)" : "var(--red)", color: check.ok ? "var(--green-ink)" : "var(--red-ink)" }}>{check.msg}</div>}
       </Card>
       <Card>

@@ -27,6 +27,7 @@ export const httpApi = {
   resetDemoData: () => post("/admin/dev/reset"),
   login: async (email, password) => {
     const r = await post("/auth/login", { email, password });
+    if (!r?.token || typeof r.user?.name !== "string" || !r.user.name.trim()) throw new Error("Login response is missing the authenticated user's name.");
     token = r.token;
     return r;
   },
